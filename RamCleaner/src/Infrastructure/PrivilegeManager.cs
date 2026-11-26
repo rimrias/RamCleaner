@@ -14,21 +14,31 @@ namespace RamCleaner.Infrastructure
 
         internal static void EnableMemoryCleanPrivileges()
         {
+            EnableMemoryCleanPrivileges(new WindowsNativeProvider());
+        }
+
+        internal static void EnableMemoryCleanPrivileges(IPrivilegeNativeProvider provider)
+        {
             if (!OperatingSystem.IsWindows())
                 throw new PlatformNotSupportedException("Memory cleaning privileges require Windows.");
 
             using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query | TokenAccessLevels.AdjustPrivileges);
-            EnablePrivilege(identity.Token, SE_INCREASE_QUOTA_NAME);
-            EnablePrivilege(identity.Token, SE_PROFILE_SINGLE_PROCESS_NAME);
+            EnablePrivilege(identity.Token, SE_INCREASE_QUOTA_NAME, provider);
+            EnablePrivilege(identity.Token, SE_PROFILE_SINGLE_PROCESS_NAME, provider);
         }
 
-        private static void EnablePrivilege(IntPtr token, string privilegeName)
+        internal static void EnablePrivilege(
+            IntPtr token,
+            string privilegeName,
+            IPrivilegeNativeProvider provider)
         {
-            var privilege = CreatePrivilegeStructure(privilegeName);
-            AdjustPrivileges(token, privilege);
+            var privilege = CreatePrivilegeStructure(privilegeName, provider);
+            AdjustPrivileges(token, privilege, provider);
         }
 
-        private static TokPriv1Luid CreatePrivilegeStructure(string privilegeName)
+        internal static TokPriv1Luid CreatePrivilegeStructure(
+            string privilegeName,
+            IPrivilegeNativeProvider provider)
         {
             var privilege = new TokPriv1Luid
             {
@@ -37,7 +47,7 @@ namespace RamCleaner.Infrastructure
                 Attr = SE_PRIVILEGE_ENABLED
             };
 
-            if (!NativeMethods.LookupPrivilegeValue(null, privilegeName, ref privilege.Luid))
+            if (!provider.LookupPrivilegeValue(null, privilegeName, ref privilege.Luid))
             {
                 int error = Marshal.GetLastPInvokeError();
                 throw new InvalidOperationException(
@@ -48,9 +58,18 @@ namespace RamCleaner.Infrastructure
             return privilege;
         }
 
-        private static void AdjustPrivileges(IntPtr token, TokPriv1Luid privilege)
+        internal static void AdjustPrivileges(
+            IntPtr token,
+            TokPriv1Luid privilege,
+            IPrivilegeNativeProvider provider)
         {
-            bool result = NativeMethods.AdjustTokenPrivileges(token, false, ref privilege, 0, IntPtr.Zero, IntPtr.Zero);
+            bool result = provider.AdjustTokenPrivileges(
+                token,
+                false,
+                ref privilege,
+                0,
+                IntPtr.Zero,
+                IntPtr.Zero);
             int lastError = Marshal.GetLastPInvokeError();
 
             if (!result || lastError == ERROR_NOT_ALL_ASSIGNED)

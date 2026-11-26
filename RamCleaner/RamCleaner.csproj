@@ -7,17 +7,15 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <PropertyGroup>
-    <BuildDate>$([System.DateTime]::UtcNow.ToString("yyyyMMdd"))</BuildDate>
-    <BuildTime>$([System.DateTime]::UtcNow.ToString("HHmm"))</BuildTime>
-    <BuildDaysSince2000>$([System.Convert]::ToInt32($([System.DateTime]::UtcNow.Subtract($([System.DateTime]::new(2000, 1, 1))).TotalDays)))</BuildDaysSince2000>
-    <BuildSecondsDiv2>$([System.Convert]::ToInt32($([MSBuild]::Divide($([System.Convert]::ToInt32($([System.DateTime]::UtcNow.TimeOfDay.TotalSeconds))), 2))))</BuildSecondsDiv2>
-    <Version>1.1.$(BuildDate).$(BuildTime)</Version>
-    <AssemblyVersion>1.1.$(BuildDaysSince2000).$(BuildSecondsDiv2)</AssemblyVersion>
-    <FileVersion>1.1.$(BuildDaysSince2000).$(BuildSecondsDiv2)</FileVersion>
-    <InformationalVersion>1.1.$(BuildDaysSince2000).$(BuildSecondsDiv2)</InformationalVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <InformationalVersion>1.1.0</InformationalVersion>
+    <Deterministic>true</Deterministic>
   </PropertyGroup>
 
   <ItemGroup>

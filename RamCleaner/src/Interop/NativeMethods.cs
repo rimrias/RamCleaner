@@ -5,7 +5,11 @@ namespace RamCleaner.Interop
 {
     internal static partial class NativeMethods
     {
-        [LibraryImport("advapi32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+        [LibraryImport(
+            "advapi32.dll",
+            EntryPoint = "LookupPrivilegeValueW",
+            SetLastError = true,
+            StringMarshalling = StringMarshalling.Utf16)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static partial bool LookupPrivilegeValue(string? host, string name, ref LUID pluid);
 

@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore RamCleaner.slnx
+
+      - name: Build
+        run: dotnet build RamCleaner.slnx --configuration Release --no-restore
+
+      - name: Verify safe native memory integration
+        shell: pwsh
+        run: |
+          pwsh -ExecutionPolicy Bypass -File ./scripts/run-native-integration.ps1 `
+            -Confirmation "I understand this is an opt-in native integration check"
+
+      - name: Verify formatting
+        run: dotnet format RamCleaner.slnx --verify-no-changes --no-restore
+
+      - name: Test with coverage
+        run: dotnet test RamCleaner.slnx --configuration Release --no-build --settings RamCleaner.Tests/coverage.runsettings --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      - name: Enforce line coverage
+        shell: pwsh
+        run: |
+          $coverageFiles = @(Get-ChildItem -Path TestResults -Filter coverage.cobertura.xml -Recurse)
+          if ($coverageFiles.Count -ne 1) {
+            throw "Expected exactly one Cobertura coverage report, but found $($coverageFiles.Count)."
+          }
+
+          $coverageFile = $coverageFiles[0]
+          if (-not $coverageFile) {
+            throw "Cobertura coverage report was not generated."
+          }
+
+          [xml]$coverage = Get-Content -Raw $coverageFile.FullName
+          $lineRate = [double]$coverage.coverage.'line-rate'
+          $branchRate = [double]$coverage.coverage.'branch-rate'
+          Write-Host ("Line coverage: {0:P1}" -f $lineRate)
+          Write-Host ("Branch coverage: {0:P1}" -f $branchRate)
+          if ($lineRate -lt 0.50) {
+            throw "Line coverage is below the required 50% threshold."
+          }
+          if ($branchRate -lt 0.55) {
+            throw "Branch coverage is below the required 55% threshold."
+          }
+
+          $minimumLineRates = @{
+            "RamCleaner.Core.FileSystemCacheCleaner" = 0.70
+            "RamCleaner.Core.ProcessWorkingSetCleaner" = 0.70
+            "RamCleaner.Infrastructure.IniFileReader" = 0.85
+            "RamCleaner.Core.CliConfigurationLoader" = 0.75
+            "RamCleaner.Program" = 0.70
+            "RamCleaner.Infrastructure.SystemMemoryHelper" = 0.60
+            "RamCleaner.Infrastructure.PrivilegeManager" = 0.60
+            "RamCleaner.Core.FileSystemCacheCleaner/WindowsCacheOperations" = 0.55
+            "RamCleaner.Core.ProcessWorkingSetCleaner/WindowsProcessOperations" = 0.55
+            "RamCleaner.Interop.WindowsNativeProvider" = 0.05
+          }
+
+          foreach ($className in $minimumLineRates.Keys) {
+            $class = $coverage.coverage.packages.package.classes.class |
+              Where-Object { $_.name -eq $className } |
+              Select-Object -First 1
+            if ($null -eq $class) {
+              throw "Coverage report does not contain class $className."
+            }
+
+            $classLineRate = [double]$class.'line-rate'
+            $minimum = $minimumLineRates[$className]
+            Write-Host ("{0}: {1:P1} (minimum {2:P1})" -f $className, $classLineRate, $minimum)
+            if ($classLineRate -lt $minimum) {
+              throw "$className line coverage is below the required $([Math]::Round($minimum * 100))% threshold."
+            }
+          }
+
+      - name: Enforce changed-line coverage
+        shell: pwsh
+        run: |
+          $coverageFiles = @(Get-ChildItem -Path TestResults -Filter coverage.cobertura.xml -Recurse)
+          if ($coverageFiles.Count -ne 1) {
+            throw "Expected exactly one Cobertura coverage report, but found $($coverageFiles.Count)."
+          }
+
+          [xml]$coverage = Get-Content -Raw $coverageFiles[0].FullName
+          $coverageLines = @{}
+
+          foreach ($class in $coverage.coverage.packages.package.classes.class) {
+            $filename = ([string]$class.filename).Replace('\', '/').TrimStart('/')
+            foreach ($line in $class.lines.line) {
+              $key = "{0}|{1}" -f $filename, [string]$line.number
+              $coverageLines[$key] = [int]$line.hits -gt 0
+            }
+          }
+
+          $diffRange = $null
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request") {
+            git fetch origin $env:GITHUB_BASE_REF --quiet
+            $diffRange = "origin/$env:GITHUB_BASE_REF...HEAD"
+          } elseif (git rev-parse HEAD^ 2>$null) {
+            $diffRange = "HEAD^...HEAD"
+          }
+
+          if (-not $diffRange) {
+            Write-Host "Changed-line coverage skipped: no base commit is available."
+            return
+          }
+
+          $changedLines = @{}
+          $currentFile = $null
+          git --no-pager diff --unified=0 $diffRange -- "*.cs" |
+            ForEach-Object {
+              if ($_ -match '^diff --git b/(.+) b/(.+)$') {
+                $currentFile = $Matches[1].Replace('\', '/')
+              } elseif ($_ -match '^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<count>\d+))? @@') {
+                $start = [int]$Matches['start']
+                $count = if ($Matches['count']) { [int]$Matches['count'] } else { 1 }
+                for ($line = $start; $line -lt $start + $count; $line++) {
+                  $changedLines["$currentFile|$line"] = $true
+                }
+              }
+            }
+
+          $tested = 0
+          $untested = 0
+          foreach ($key in $changedLines.Keys) {
+            $parts = $key.Split('|')
+            $changedFile = $parts[0]
+            $lineNumber = $parts[1]
+            $matches = $coverageLines.Keys | Where-Object {
+              $coverageFile = $_.Split('|')[0]
+              $coverageLine = $_.Split('|')[1]
+              $coverageLine -eq $lineNumber -and (
+                $changedFile.Replace('\', '/') -eq $coverageFile -or
+                $changedFile.EndsWith("/$coverageFile", [System.StringComparison]::OrdinalIgnoreCase)
+              )
+            }
+
+            if ($matches.Count -eq 0) {
+              continue
+            }
+
+            if ($coverageLines[$matches[0]]) {
+              $tested++
+            } else {
+              $untested++
+            }
+          }
+
+          $coveredExecutableLines = $tested + $untested
+          if ($coveredExecutableLines -eq 0) {
+            Write-Host "Changed-line coverage skipped: no executable changed lines found."
+            return
+          }
+
+          $changedCoverage = $tested / $coveredExecutableLines
+          Write-Host ("Changed executable line coverage: {0:P1} ({1}/{2})" -f $changedCoverage, $tested, $coveredExecutableLines)
+          if ($changedCoverage -lt 0.80) {
+            throw "Changed executable line coverage is below the required 80% threshold."
+          }

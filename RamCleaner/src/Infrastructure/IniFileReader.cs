@@ -1,46 +1,121 @@
 using System.Globalization;
 using System.Text;
+using RamCleaner.Core;
 
 namespace RamCleaner.Infrastructure
 {
     internal sealed class IniFileReader
     {
+        private static readonly HashSet<string> MemoryKeys = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "UsagePercentThreshold",
+            "UsedMemoryThreshold",
+            "ThresholdMode"
+        };
+
+        private static readonly HashSet<string> GeneralKeys = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Verbose",
+            "MemoryUsageThresholdPercent",
+            "Strict"
+        };
+
         private readonly Dictionary<string, Dictionary<string, string>> sections =
             new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> seenSections =
+            new(StringComparer.OrdinalIgnoreCase);
+        private readonly List<string> warnings = [];
+
+        internal enum LoadStatus
+        {
+            Success,
+            Missing,
+            ReadError
+        }
+
+        internal LoadStatus Status { get; private set; } = LoadStatus.Success;
+        internal string? LoadErrorMessage { get; private set; }
+        internal IReadOnlyList<string> Warnings => warnings;
 
         internal IniFileReader(string path)
         {
             if (!File.Exists(path))
-                return;
-
-            string? currentSection = null;
-            foreach (string rawLine in File.ReadLines(path, Encoding.UTF8))
             {
-                string line = rawLine.Trim();
-                if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#'))
-                    continue;
-
-                if (line.StartsWith('[') && line.EndsWith(']'))
-                {
-                    currentSection = line[1..^1].Trim();
-                    if (!sections.ContainsKey(currentSection))
-                        sections[currentSection] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    continue;
-                }
-
-                if (currentSection is null)
-                    continue;
-
-                int separator = line.IndexOf('=');
-                if (separator < 0)
-                    continue;
-
-                string key = line[..separator].Trim();
-                if (key.Length == 0)
-                    continue;
-
-                sections[currentSection][key] = line[(separator + 1)..].Trim();
+                Status = LoadStatus.Missing;
+                return;
             }
+
+            try
+            {
+                string? currentSection = null;
+                foreach (string rawLine in File.ReadLines(path, Encoding.UTF8))
+                {
+                    string line = rawLine.Trim();
+                    if (line.Length == 0 || line.StartsWith(';') || line.StartsWith('#'))
+                        continue;
+
+                    if (line.StartsWith('[') && line.EndsWith(']'))
+                    {
+                        currentSection = line[1..^1].Trim();
+                        if (!seenSections.Add(currentSection))
+                        {
+                            AddWarning($"[RamCleaner] INIセクションが重複しています: [{currentSection}]");
+                        }
+                        if (!sections.ContainsKey(currentSection))
+                            sections[currentSection] = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        continue;
+                    }
+
+                    if (currentSection is null)
+                    {
+                        AddWarning($"[RamCleaner] INI値はセクション外にあるため無視されます: {line}");
+                        continue;
+                    }
+
+                    int separator = line.IndexOf('=');
+                    if (separator < 0)
+                    {
+                        AddWarning($"[RamCleaner] INI行の形式が不正です: {line}");
+                        continue;
+                    }
+
+                    string key = line[..separator].Trim();
+                    if (key.Length == 0)
+                    {
+                        AddWarning($"[RamCleaner] INIキーが空です: {line}");
+                        continue;
+                    }
+
+                    if (!IsKnownKey(currentSection, key))
+                    {
+                        AddWarning($"[RamCleaner] 未知のINIキーです: {currentSection}.{key}");
+                    }
+
+                    if (sections[currentSection].ContainsKey(key))
+                    {
+                        AddWarning($"[RamCleaner] INIキーが重複しています: {currentSection}.{key}");
+                    }
+
+                    sections[currentSection][key] = line[(separator + 1)..].Trim();
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                Status = LoadStatus.ReadError;
+                LoadErrorMessage = ex.Message;
+            }
+        }
+
+        private static bool IsKnownKey(string section, string key)
+        {
+            if (section.Equals("Memory", StringComparison.OrdinalIgnoreCase))
+                return MemoryKeys.Contains(key) ||
+                    MemoryRegionConfiguration.Entries.Any(entry =>
+                        entry.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+            if (section.Equals("General", StringComparison.OrdinalIgnoreCase))
+                return GeneralKeys.Contains(key);
+
+            return false;
         }
 
         internal bool ReadBoolean(string section, string key, bool defaultValue)
@@ -107,7 +182,7 @@ namespace RamCleaner.Infrastructure
             return defaultValue;
         }
 
-        private bool TryGetValue(string section, string key, out string value)
+        internal bool TryGetValue(string section, string key, out string value)
         {
             value = string.Empty;
             if (!sections.TryGetValue(section, out var keys))
@@ -168,10 +243,15 @@ namespace RamCleaner.Infrastructure
             }
         }
 
-        private static void WriteInvalidValue<T>(string section, string key, string value, T defaultValue)
+        private void WriteInvalidValue<T>(string section, string key, string value, T defaultValue)
         {
-            Console.Error.WriteLine(
+            AddWarning(
                 $"[RamCleaner] 無効なINI値です: {section}.{key}={value}（既定値: {defaultValue} を使用）");
+        }
+
+        private void AddWarning(string warning)
+        {
+            warnings.Add(warning);
         }
     }
 }

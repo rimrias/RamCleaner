@@ -28,6 +28,7 @@ RamCleaner.exe [オプション]
 - オプションを指定しない場合は、実行ファイルと同じフォルダーにある `RamCleaner.ini` を使用します。
 - `--config <path>` を指定すると、別の INI ファイルを使用できます。
 - 実行対象は常に INI の `[Memory]` 設定から読み取ります。
+- `--help` または `-h` は単独指定時のみヘルプを表示します。他の引数と混在させると終了コード `2` です。
 
 ## INI 設定
 
@@ -60,6 +61,7 @@ ThresholdMode=AND
 
 [General]
 Verbose=true
+Strict=false
 ```
 
 - `true/false`、`yes/no`、`1/0` のいずれも使用できます。
@@ -69,6 +71,9 @@ Verbose=true
 - どちらも `0` の場合は閾値制限なしで実行します。
 - 両方を指定した場合は、`AND` なら両方を満たし、`OR` ならどちらか一方でも満たせば実行します。
 - 未指定または設定ファイルがない場合は、対応する種別を実行しません。
+- 未知キー、重複セクション、セクション外の値、形式不正な行、不正な設定値は標準エラーへ警告を表示します。不正な設定値は対応する既定値へフォールバックします。
+- `[General] Strict=true` を指定すると、未知キー、重複キー、重複セクション、形式不正な行、不正な設定値を設定エラーとして扱い、終了コード `1` を返します。
+- `Verbose=true` の通常メッセージは標準出力へ表示します。警告、サポート外判定、設定エラー、処理エラーは標準エラーへ表示します。
 
 ### 既定の設定
 
@@ -82,7 +87,7 @@ Verbose=true
 ## 終了コード
 
 - `0`: 正常終了、または閾値未達によるスキップ
-- `1`: メモリクリーニング処理中のエラー
+- `1`: 設定ファイルの欠落・読み取りエラー、有効な実行対象なし、またはメモリクリーニング処理中のエラー
 - `2`: 不明な引数または引数不足
 
 ## 使用例
@@ -98,6 +103,29 @@ RamCleaner.exe --config C:\Tools\RamCleaner.ini
 - Modified file cache はディスク I/O を発生させる可能性があります。本番環境では事前に影響を確認してください。
 - 対応 OS より古い環境では、Registry cache と Combine memory lists はスキップされます。
 - 各種別の NTSTATUS または Win32 エラーは標準エラーへ表示され、他の種別の実行は可能な範囲で継続します。
+
+## ネイティブ統合検証
+
+通常のCIではネイティブクリーニングを実行しません。実Windows環境で確認する場合は、管理者権限のPowerShellで次を実行します。
+
+```powershell
+dotnet build .\RamCleaner.slnx --configuration Release
+powershell -ExecutionPolicy Bypass -File .\scripts\run-native-integration.ps1 `
+  -Confirmation "I understand this is an opt-in native integration check"
+```
+
+スクリプトは閾値に到達しない設定を使用し、メモリ状態取得と閾値判定のみを検証します。実際のクリーニング種別を有効にする手動検証は、影響範囲を確認した管理者端末でのみ実施してください。
+
+ネイティブ `WorkingSet` 実行経路のみを明示的に検証する場合は、次の確認文字列を指定します。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-native-integration.ps1 `
+  -Confirmation "I understand this is an opt-in native integration check" `
+  -RunCleaning `
+  -CleaningConfirmation "I understand this will run native WorkingSet cleaning"
+```
+
+`-RunCleaning` を指定した場合、スクリプトは閾値を無効化し、実際にネイティブ `WorkingSet` 操作を実行します。影響を理解した管理者端末でのみ使用してください。
 
 ## ライセンス
 
