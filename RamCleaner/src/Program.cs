@@ -124,7 +124,7 @@ namespace RamCleaner
 
                 try
                 {
-                    (dependencies.EnablePrivileges ?? (() => { }))();
+                    dependencies.EnablePrivilegesOrDefault();
                 }
                 catch (Exception ex)
                 {
@@ -140,7 +140,7 @@ namespace RamCleaner
                 var otherRegions = regions & ~MemoryRegions.ProcessWorkingSet;
                 if (otherRegions != MemoryRegions.None)
                     succeeded &= dependencies.ClearOtherRegions?.Invoke(otherRegions, verbose)
-                        ?? FileSystemCacheCleaner.Clear(otherRegions, verbose, () => { }, output, error);
+                        ?? FileSystemCacheCleaner.Clear(otherRegions, verbose, output, error);
 
                 return succeeded ? 0 : 1;
             }

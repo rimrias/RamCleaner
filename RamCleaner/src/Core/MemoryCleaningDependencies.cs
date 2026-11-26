@@ -1,3 +1,5 @@
+using RamCleaner.Infrastructure;
+
 namespace RamCleaner.Core
 {
     internal readonly record struct MemoryCleaningDependencies(
@@ -6,5 +8,9 @@ namespace RamCleaner.Core
         Func<MemoryRegions, bool, bool>? ClearOtherRegions = null,
         TextWriter? Output = null,
         TextWriter? Error = null,
-        Action? EnablePrivileges = null);
+        Action? EnablePrivileges = null)
+    {
+        internal Action EnablePrivilegesOrDefault =>
+            EnablePrivileges ?? PrivilegeManager.EnableMemoryCleanPrivileges;
+    }
 }

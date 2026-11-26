@@ -93,7 +93,6 @@ namespace RamCleaner.Core
             return Clear(
                 regions,
                 verbose,
-                PrivilegeManager.EnableMemoryCleanPrivileges,
                 new WindowsCacheOperations(),
                 Console.Out,
                 Console.Error);
@@ -102,28 +101,12 @@ namespace RamCleaner.Core
         internal static bool Clear(
             MemoryRegions regions,
             bool verbose,
-            Action enablePrivileges)
-        {
-            return Clear(
-                regions,
-                verbose,
-                enablePrivileges,
-                new WindowsCacheOperations(),
-                Console.Out,
-                Console.Error);
-        }
-
-        internal static bool Clear(
-            MemoryRegions regions,
-            bool verbose,
-            Action enablePrivileges,
             TextWriter output,
             TextWriter error)
         {
             return Clear(
                 regions,
                 verbose,
-                enablePrivileges,
                 new WindowsCacheOperations(),
                 output,
                 error);
@@ -132,24 +115,12 @@ namespace RamCleaner.Core
         internal static bool Clear(
             MemoryRegions regions,
             bool verbose,
-            Action enablePrivileges,
             ICacheOperations operations,
             TextWriter? output = null,
             TextWriter? error = null)
         {
             output ??= Console.Out;
             error ??= Console.Error;
-            try
-            {
-                enablePrivileges();
-            }
-            catch (Exception ex)
-            {
-                error.WriteLine(
-                    $"[ERROR] operation=Privileges exception={ex.GetType().Name} message={ex.Message}");
-                return false;
-            }
-
             bool succeeded = true;
 
             if ((regions & MemoryRegions.WorkingSet) != 0)

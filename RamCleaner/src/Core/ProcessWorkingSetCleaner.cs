@@ -84,7 +84,7 @@ namespace RamCleaner.Core
                     if (candidate.StartTimeTicks.HasValue &&
                         IsStartTimeDifferent(process, candidate.StartTimeTicks.Value))
                     {
-                        Console.Error.WriteLine(
+                        this.error.WriteLine(
                             $"[RamCleaner] [SKIP] operation=EmptyWorkingSet process={candidate.Name} reason=process identity changed");
                         return ProcessClearResult.Skipped;
                     }

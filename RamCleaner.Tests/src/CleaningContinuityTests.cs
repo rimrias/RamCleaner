@@ -101,18 +101,17 @@ public sealed class CleaningContinuityTests
     }
 
     [TestMethod]
-    public void Clear_PrivilegeFailureStopsAllRegions()
+    public void Clear_NoPrivilegeActionPerformsOnlySelectedRegions()
     {
         var operations = new FakeCacheOperations();
 
         bool succeeded = FileSystemCacheCleaner.Clear(
             MemoryRegions.WorkingSet,
             false,
-            () => throw new InvalidOperationException("privilege test failure"),
             operations);
 
-        Assert.IsFalse(succeeded);
-        Assert.AreEqual(0, operations.MemoryListCalls);
+        Assert.IsTrue(succeeded);
+        Assert.AreEqual(1, operations.MemoryListCalls);
         Assert.AreEqual(0, operations.FileCacheCalls);
         Assert.AreEqual(0, operations.RegistryCalls);
         Assert.AreEqual(0, operations.CombineCalls);
@@ -166,7 +165,6 @@ public sealed class CleaningContinuityTests
         bool succeeded = FileSystemCacheCleaner.Clear(
             MemoryRegions.All & ~MemoryRegions.ModifiedFileCache,
             false,
-            () => { },
             operations);
 
         Assert.IsTrue(succeeded);
@@ -190,7 +188,6 @@ public sealed class CleaningContinuityTests
         bool succeeded = FileSystemCacheCleaner.Clear(
             MemoryRegions.ModifiedFileCache,
             false,
-            () => { },
             operations);
 
         Assert.IsTrue(succeeded);
@@ -277,6 +274,7 @@ public sealed class CleaningContinuityTests
 
         var drives = operations.GetFixedDrives();
 
+        Assert.IsNotEmpty(drives);
         Assert.IsTrue(drives.All(drive =>
             drive.VolumeName.StartsWith(@"\\.\", StringComparison.Ordinal)));
         Assert.AreEqual(
@@ -352,7 +350,6 @@ public sealed class CleaningContinuityTests
             bool succeeded = FileSystemCacheCleaner.Clear(
                 testCase.Region,
                 false,
-                () => { },
                 operations);
 
             Assert.IsTrue(succeeded);
@@ -376,7 +373,6 @@ public sealed class CleaningContinuityTests
         bool succeeded = FileSystemCacheCleaner.Clear(
             MemoryRegions.SystemFileCache | MemoryRegions.RegistryCache,
             true,
-            () => { },
             operations,
             output,
             error);
@@ -398,7 +394,6 @@ public sealed class CleaningContinuityTests
             MemoryRegions.WorkingSet | MemoryRegions.SystemFileCache |
             MemoryRegions.StandbyList,
             false,
-            () => { },
             operations);
 
         Assert.IsFalse(succeeded);
@@ -426,7 +421,6 @@ public sealed class CleaningContinuityTests
         bool succeeded = FileSystemCacheCleaner.Clear(
             MemoryRegions.ModifiedFileCache,
             false,
-            () => { },
             operations);
 
         Assert.IsFalse(succeeded);
@@ -454,7 +448,6 @@ public sealed class CleaningContinuityTests
                 bool succeeded = FileSystemCacheCleaner.Clear(
                     region,
                     false,
-                    () => { },
                     operations);
 
                 Assert.IsTrue(succeeded);

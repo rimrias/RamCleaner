@@ -89,6 +89,28 @@ jobs:
             }
           }
 
+          $minimumBranchRates = @{
+            "RamCleaner.Core.FileSystemCacheCleaner/WindowsCacheOperations" = 0.70
+            "RamCleaner.Core.ProcessWorkingSetCleaner/WindowsProcessOperations" = 0.40
+            "RamCleaner.Infrastructure.IniFileReader" = 0.85
+          }
+
+          foreach ($className in $minimumBranchRates.Keys) {
+            $class = $coverage.coverage.packages.package.classes.class |
+              Where-Object { $_.name -eq $className } |
+              Select-Object -First 1
+            if ($null -eq $class) {
+              throw "Coverage report does not contain class $className."
+            }
+
+            $classBranchRate = [double]$class.'branch-rate'
+            $minimum = $minimumBranchRates[$className]
+            Write-Host ("{0} branch: {1:P1} (minimum {2:P1})" -f $className, $classBranchRate, $minimum)
+            if ($classBranchRate -lt $minimum) {
+              throw "$className branch coverage is below the required $([Math]::Round($minimum * 100))% threshold."
+            }
+          }
+
       - name: Enforce changed-line coverage
         shell: pwsh
         run: |
