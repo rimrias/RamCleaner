@@ -45,6 +45,12 @@ namespace RamCleaner
                 return configuration.ExitCode;
             }
 
+            if (args.Contains("--dry-run", StringComparer.Ordinal))
+            {
+                output.WriteLine("[DRY-RUN] No memory cleaning or privilege changes will be performed.");
+                return 0;
+            }
+
             return ExecuteMemoryCleaning(
                 configuration.Regions,
                 configuration.Verbose,
@@ -157,6 +163,7 @@ namespace RamCleaner
             output.WriteLine();
             output.WriteLine("既定のINI: 実行ファイルと同じフォルダーの RamCleaner.ini");
             output.WriteLine("  --config <path>  使用するINIファイルを指定");
+            output.WriteLine("  --dry-run        メモリクリーニングと特権変更を行わずに設定を検証");
             output.WriteLine();
             output.WriteLine("  --help, -h");
         }

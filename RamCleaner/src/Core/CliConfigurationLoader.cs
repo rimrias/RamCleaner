@@ -48,6 +48,8 @@ namespace RamCleaner.Core
                         if (!Path.IsPathFullyQualified(configPath))
                             configPath = Path.GetFullPath(configPath);
                         break;
+                    case "--dry-run":
+                        break;
                     case "--help":
                     case "-h":
                         if (args.Length != 1)

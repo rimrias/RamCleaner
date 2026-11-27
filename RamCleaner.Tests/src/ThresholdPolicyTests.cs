@@ -141,6 +141,18 @@ public sealed class ThresholdPolicyTests
     }
 
     [TestMethod]
+    public void MemorySnapshot_AvailableGreaterThanTotalThrows()
+    {
+        var snapshot = new MemorySnapshot(
+            75,
+            8UL * 1024UL * 1024UL * 1024UL,
+            16UL * 1024UL * 1024UL * 1024UL);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+            snapshot.UsedPhysicalBytes);
+    }
+
+    [TestMethod]
     [DataRow(-1, 0)]
     [DataRow(0, -1)]
     [DataRow(-1, -1)]

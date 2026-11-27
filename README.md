@@ -11,6 +11,7 @@ RamCleaner は、Windows のメモリ使用量を抑えるために、メモリ�
 ```text
 RamCleaner.exe
 RamCleaner.exe --config C:\Tools\RamCleaner.ini
+RamCleaner.exe --config C:\Tools\RamCleaner.ini --dry-run
 ```
 
 ## ビルド
@@ -27,6 +28,7 @@ RamCleaner.exe [オプション]
 
 - オプションを指定しない場合は、実行ファイルと同じフォルダーにある `RamCleaner.ini` を使用します。
 - `--config <path>` を指定すると、別の INI ファイルを使用できます。
+- `--dry-run` を指定すると、設定を検証するだけで特権変更やメモリクリーニングを実行しません。
 - 実行対象は常に INI の `[Memory]` 設定から読み取ります。
 - `--help` または `-h` は単独指定時のみヘルプを表示します。他の引数と混在させると終了コード `2` です。
 
@@ -82,6 +84,7 @@ Strict=false
 ## コマンドラインオプション
 
 - `--config <path>`: 使用する INI ファイルを指定します。
+- `--dry-run`: メモリクリーニングと特権変更を行わずに設定を検証します。
 - `--help`, `-h`: ヘルプを表示します。
 
 ## 終了コード

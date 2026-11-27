@@ -23,19 +23,50 @@ public sealed class NativeProviderTests
         Assert.IsInRange(0u, 100u, status.dwMemoryLoad);
     }
 
+
     [TestMethod]
-    public void WindowsNativeProvider_LooksUpMemoryPrivilege()
+    [DataRow("SeIncreaseQuotaPrivilege")]
+    [DataRow("SeProfileSingleProcessPrivilege")]
+    public void WindowsNativeProvider_LooksUpRequiredPrivilege(string privilegeName)
     {
-        Assert.IsTrue(OperatingSystem.IsWindows());
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("This test requires Windows.");
+        }
+
         var provider = new WindowsNativeProvider();
         var luid = new LUID();
 
         bool succeeded = provider.LookupPrivilegeValue(
             null,
-            "SeIncreaseQuotaPrivilege",
+            privilegeName,
             ref luid);
 
         Assert.IsTrue(succeeded);
+        Assert.AreNotEqual(0u, luid.LowPart);
+    }
+
+    [TestMethod]
+    public void EnableMemoryCleanPrivileges_LooksUpAndAdjustsBothRequiredPrivileges()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("This test requires Windows.");
+        }
+
+        var provider = new FakePrivilegeProvider();
+
+        PrivilegeManager.EnableMemoryCleanPrivileges(provider);
+
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                "SeIncreaseQuotaPrivilege",
+                "SeProfileSingleProcessPrivilege"
+            },
+            provider.LookupNames);
+        Assert.AreEqual(2, provider.AdjustCalls);
+        Assert.IsTrue(provider.AdjustWasCalled);
     }
 
     [TestMethod]
@@ -383,6 +414,36 @@ public sealed class NativeProviderTests
                     MaximumWorkingSet = -1L
                 },
                 provider));
+    }
+
+    [TestMethod]
+    public void WindowsNativeProvider_ExposesSafeFileOperations()
+    {
+        Assert.IsTrue(OperatingSystem.IsWindows());
+        string path = Path.Combine(
+            Path.GetTempPath(),
+            "RamCleaner-provider-" + Guid.NewGuid() + ".tmp");
+
+        try
+        {
+            var provider = new WindowsNativeProvider();
+            using SafeHandle handle = provider.CreateFile(
+                path,
+                0x40000000,
+                0x00000003,
+                IntPtr.Zero,
+                2,
+                0,
+                IntPtr.Zero);
+
+            Assert.IsFalse(handle.IsInvalid);
+            Assert.IsTrue(provider.FlushFileBuffers(handle));
+        }
+        finally
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
     }
 
 }

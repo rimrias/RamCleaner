@@ -126,15 +126,6 @@ namespace RamCleaner.Core
             "explorer"
         };
 
-        internal static bool ClearAllProcesses(bool verbose = false)
-        {
-            return ClearAllProcesses(
-                verbose,
-                new WindowsProcessOperations(),
-                Console.Out,
-                Console.Error);
-        }
-
         internal static bool ClearAllProcesses(
             bool verbose,
             TextWriter output,

@@ -438,6 +438,24 @@ public sealed class CliConfigurationTests
     }
 
     [TestMethod]
+    public void Run_DryRunDoesNotInvokeMemoryCleaning()
+    {
+        using var ini = new TemporaryIni(
+            "[Memory]\nWorkingSet=yes\n");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = Program.Run(
+            new[] { "--config", ini.Path, "--dry-run" },
+            output,
+            error);
+
+        Assert.AreEqual(0, exitCode);
+        StringAssert.Contains(output.ToString(), "[DRY-RUN]");
+        Assert.AreEqual(string.Empty, error.ToString());
+    }
+
+    [TestMethod]
     public void ExecuteMemoryCleaning_ProcessFailureStillRunsOtherRegions()
     {
         bool otherRun = false;

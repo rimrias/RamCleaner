@@ -1,5 +1,3 @@
-using RamCleaner.Infrastructure;
-
 namespace RamCleaner.Core
 {
     internal readonly record struct MemoryCleaningDependencies(
@@ -11,6 +9,6 @@ namespace RamCleaner.Core
         Action? EnablePrivileges = null)
     {
         internal Action EnablePrivilegesOrDefault =>
-            EnablePrivileges ?? PrivilegeManager.EnableMemoryCleanPrivileges;
+            EnablePrivileges ?? (() => { });
     }
 }

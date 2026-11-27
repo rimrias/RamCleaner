@@ -27,7 +27,8 @@ jobs:
         shell: pwsh
         run: |
           pwsh -ExecutionPolicy Bypass -File ./scripts/run-native-integration.ps1 `
-            -Confirmation "I understand this is an opt-in native integration check"
+            -Confirmation "I understand this is an opt-in native integration check" `
+            -VerifyNativePrivileges
 
       - name: Verify formatting
         run: dotnet format RamCleaner.slnx --verify-no-changes --no-restore
@@ -70,7 +71,7 @@ jobs:
             "RamCleaner.Infrastructure.PrivilegeManager" = 0.60
             "RamCleaner.Core.FileSystemCacheCleaner/WindowsCacheOperations" = 0.55
             "RamCleaner.Core.ProcessWorkingSetCleaner/WindowsProcessOperations" = 0.55
-            "RamCleaner.Interop.WindowsNativeProvider" = 0.05
+            "RamCleaner.Interop.WindowsNativeProvider" = 0.40
           }
 
           foreach ($className in $minimumLineRates.Keys) {
@@ -90,8 +91,8 @@ jobs:
           }
 
           $minimumBranchRates = @{
-            "RamCleaner.Core.FileSystemCacheCleaner/WindowsCacheOperations" = 0.70
-            "RamCleaner.Core.ProcessWorkingSetCleaner/WindowsProcessOperations" = 0.40
+            "RamCleaner.Core.FileSystemCacheCleaner/WindowsCacheOperations" = 0.75
+            "RamCleaner.Core.ProcessWorkingSetCleaner/WindowsProcessOperations" = 0.50
             "RamCleaner.Infrastructure.IniFileReader" = 0.85
           }
 
@@ -147,7 +148,7 @@ jobs:
           $currentFile = $null
           git --no-pager diff --unified=0 $diffRange -- "*.cs" |
             ForEach-Object {
-              if ($_ -match '^diff --git b/(.+) b/(.+)$') {
+              if ($_ -match '^diff --git a/(.+) b/(.+)$') {
                 $currentFile = $Matches[1].Replace('\', '/')
               } elseif ($_ -match '^@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<count>\d+))? @@') {
                 $start = [int]$Matches['start']
@@ -160,6 +161,7 @@ jobs:
 
           $tested = 0
           $untested = 0
+          $mappedChangedFiles = @{}
           foreach ($key in $changedLines.Keys) {
             $parts = $key.Split('|')
             $changedFile = $parts[0]
@@ -167,6 +169,12 @@ jobs:
             $matches = $coverageLines.Keys | Where-Object {
               $coverageFile = $_.Split('|')[0]
               $coverageLine = $_.Split('|')[1]
+              if (
+                $changedFile.Replace('\', '/') -eq $coverageFile -or
+                $changedFile.EndsWith("/$coverageFile", [System.StringComparison]::OrdinalIgnoreCase)
+              ) {
+                $mappedChangedFiles[$changedFile] = $true
+              }
               $coverageLine -eq $lineNumber -and (
                 $changedFile.Replace('\', '/') -eq $coverageFile -or
                 $changedFile.EndsWith("/$coverageFile", [System.StringComparison]::OrdinalIgnoreCase)
@@ -186,6 +194,9 @@ jobs:
 
           $coveredExecutableLines = $tested + $untested
           if ($coveredExecutableLines -eq 0) {
+            if ($changedLines.Count -gt 0 -and $mappedChangedFiles.Count -eq 0) {
+              throw "Changed C# lines could not be mapped to the Cobertura report."
+            }
             Write-Host "Changed-line coverage skipped: no executable changed lines found."
             return
           }

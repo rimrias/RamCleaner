@@ -11,6 +11,8 @@ internal sealed class FakePrivilegeProvider : IPrivilegeNativeProvider
     public int LookupError { get; set; }
     public int AdjustError { get; set; }
     public bool AdjustWasCalled { get; private set; }
+    public int AdjustCalls { get; private set; }
+    public List<string> LookupNames { get; } = [];
 
     public bool LookupPrivilegeValue(
         string? host,
@@ -22,6 +24,7 @@ internal sealed class FakePrivilegeProvider : IPrivilegeNativeProvider
             Marshal.SetLastPInvokeError(LookupError);
             return false;
         }
+        LookupNames.Add(name);
         luid = new LUID { LowPart = 1 };
         return true;
     }
@@ -35,6 +38,7 @@ internal sealed class FakePrivilegeProvider : IPrivilegeNativeProvider
         IntPtr returnLength)
     {
         AdjustWasCalled = true;
+        AdjustCalls++;
         Marshal.SetLastPInvokeError(AdjustError);
         return AdjustSucceeds;
     }

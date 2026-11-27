@@ -6,7 +6,11 @@ namespace RamCleaner.Infrastructure
 {
     internal readonly record struct MemorySnapshot(uint PercentUsed, ulong TotalPhysicalBytes, ulong AvailablePhysicalBytes)
     {
-        internal ulong UsedPhysicalBytes => TotalPhysicalBytes - AvailablePhysicalBytes;
+        internal ulong UsedPhysicalBytes =>
+            AvailablePhysicalBytes > TotalPhysicalBytes
+                ? throw new InvalidOperationException(
+                    $"Invalid memory snapshot: available physical bytes ({AvailablePhysicalBytes}) exceeds total physical bytes ({TotalPhysicalBytes}).")
+                : TotalPhysicalBytes - AvailablePhysicalBytes;
     }
 
     internal static class SystemMemoryHelper

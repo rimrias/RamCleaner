@@ -70,21 +70,63 @@ public sealed class PrivilegeCheck {
         const uint TOKEN_ADJUST_PRIVILEGES = 0x20;
         const uint TOKEN_QUERY = 0x08;
         const uint SE_PRIVILEGE_ENABLED = 0x2;
+        const int ERROR_NOT_ALL_ASSIGNED = 1300;
+        var failures = new System.Collections.Generic.List<string>();
         IntPtr token;
         if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out token))
             throw new Win32Exception(Marshal.GetLastWin32Error());
         try {
-            LUID luid = new LUID();
-            if (!LookupPrivilegeValueW(null, "SeIncreaseQuotaPrivilege", ref luid))
-                throw new Win32Exception(Marshal.GetLastWin32Error());
-            TOKEN_PRIVILEGES privileges = new TOKEN_PRIVILEGES();
-            privileges.PrivilegeCount = 1;
-            privileges.Privileges = new LUID_AND_ATTRIBUTES { Luid = luid, Attributes = SE_PRIVILEGE_ENABLED };
-            if (!AdjustTokenPrivileges(token, false, ref privileges, 0, IntPtr.Zero, IntPtr.Zero))
-                throw new Win32Exception(Marshal.GetLastWin32Error());
+            string[] privilegeNames =
+            {
+                "SeIncreaseQuotaPrivilege",
+                "SeProfileSingleProcessPrivilege"
+            };
+
+            foreach (string privilegeName in privilegeNames)
+            {
+                LUID luid = new LUID();
+                if (!LookupPrivilegeValueW(null, privilegeName, ref luid))
+                {
+                    int lookupError = Marshal.GetLastWin32Error();
+                    failures.Add(
+                        $"{privilegeName}: LookupPrivilegeValueW failed with Win32 error 0x{lookupError:X8}");
+                    continue;
+                }
+
+                TOKEN_PRIVILEGES privileges = new TOKEN_PRIVILEGES();
+                privileges.PrivilegeCount = 1;
+                privileges.Privileges = new LUID_AND_ATTRIBUTES
+                {
+                    Luid = luid,
+                    Attributes = SE_PRIVILEGE_ENABLED
+                };
+
+                bool adjusted = AdjustTokenPrivileges(
+                    token,
+                    false,
+                    ref privileges,
+                    0,
+                    IntPtr.Zero,
+                    IntPtr.Zero);
+                int error = Marshal.GetLastWin32Error();
+                if (!adjusted || error == ERROR_NOT_ALL_ASSIGNED)
+                {
+                    failures.Add(
+                        $"{privilegeName}: AdjustTokenPrivileges failed with Win32 error 0x{error:X8}");
+                }
+                else
+                {
+                    Console.WriteLine($"{privilegeName}: Lookup/Adjust passed.");
+                }
+            }
         } finally {
             CloseHandle(token);
         }
+
+        if (failures.Count > 0)
+            throw new InvalidOperationException(
+                "Native privilege verification failed: " +
+                string.Join(" | ", failures));
     }
 }
 }
@@ -94,8 +136,8 @@ public sealed class PrivilegeCheck {
 }
 
 $workingSet = "yes"
-$thresholdPercent = if ($RunCleaning) { "0" } else { "100" }
-$thresholdBytes = if ($RunCleaning) { "0" } else { "16TB" }
+$thresholdPercent = "0"
+$thresholdBytes = "0"
 
 @"
 [Memory]
@@ -112,10 +154,11 @@ Strict=true
 try {
     if ($RunCleaning) {
         Write-Warning "Running opt-in native WorkingSet cleaning. Both thresholds are disabled for this check."
+        & $exe "--config" $ini
     } else {
-        Write-Host "Running opt-in native memory query with thresholds that will not execute cleaning."
+        Write-Host "Running opt-in native dry-run; no privilege changes or cleaning will be performed."
+        & $exe "--config" $ini "--dry-run"
     }
-    & $exe "--config" $ini
     if ($LASTEXITCODE -ne 0) {
         throw "Native integration check failed with exit code $LASTEXITCODE."
     }

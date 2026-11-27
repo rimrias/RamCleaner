@@ -265,6 +265,23 @@ public sealed class CleaningContinuityTests
     }
 
     [TestMethod]
+    public void WindowsProcessOperations_IdentityChangeIsSkipped()
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        var operations = new ProcessWorkingSetCleaner.WindowsProcessOperations(
+            new FakeNativeMemoryProvider(),
+            new StringWriter());
+
+        var result = operations.TryClear(
+            new ProcessWorkingSetCleaner.ProcessCandidate(
+                process.Id,
+                process.ProcessName,
+                process.StartTime.Ticks + 1));
+
+        Assert.AreEqual(ProcessWorkingSetCleaner.ProcessClearResult.Skipped, result);
+    }
+
+    [TestMethod]
     public void WindowsCacheOperations_EnumeratesFixedDrives()
     {
         Assert.IsTrue(OperatingSystem.IsWindows());

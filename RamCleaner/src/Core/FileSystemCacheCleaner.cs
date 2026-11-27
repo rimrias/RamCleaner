@@ -85,19 +85,6 @@ namespace RamCleaner.Core
                 SystemMemoryHelper.CombinePhysicalMemory(memoryProvider);
         }
 
-        /// <summary>
-        /// 指定されたメモリ領域をクリーンします。
-        /// </summary>
-        internal static bool Clear(MemoryRegions regions, bool verbose)
-        {
-            return Clear(
-                regions,
-                verbose,
-                new WindowsCacheOperations(),
-                Console.Out,
-                Console.Error);
-        }
-
         internal static bool Clear(
             MemoryRegions regions,
             bool verbose,
