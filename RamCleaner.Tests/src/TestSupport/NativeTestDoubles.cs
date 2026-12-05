@@ -50,6 +50,7 @@ internal sealed class FakeMemoryProvider : INativeMemoryProvider
     public MEMORYSTATUSEX MemoryStatus { get; set; }
     public uint NtStatus { get; set; }
     public bool EmptyWorkingSetSucceeds { get; set; } = true;
+    public bool ThrowOnEmptyWorkingSet { get; set; }
     public int NtSetSystemInformationCalls { get; private set; }
     public int LastInformationClass { get; private set; }
     public int LastInformationLength { get; private set; }
@@ -78,8 +79,13 @@ internal sealed class FakeMemoryProvider : INativeMemoryProvider
         return NtStatus;
     }
 
-    public bool EmptyWorkingSet(IntPtr processHandle) =>
-        EmptyWorkingSetSucceeds;
+    public bool EmptyWorkingSet(IntPtr processHandle)
+    {
+        if (ThrowOnEmptyWorkingSet)
+            throw new InvalidOperationException("empty working set failed");
+
+        return EmptyWorkingSetSucceeds;
+    }
 }
 
 internal sealed class FakeFileBufferProvider : IFileBufferNativeProvider

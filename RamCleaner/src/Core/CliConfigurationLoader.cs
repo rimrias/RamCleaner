@@ -45,8 +45,23 @@ namespace RamCleaner.Core
                         }
 
                         configPath = args[++i];
-                        if (!Path.IsPathFullyQualified(configPath))
-                            configPath = Path.GetFullPath(configPath);
+                        try
+                        {
+                            if (!Path.IsPathFullyQualified(configPath))
+                                configPath = Path.GetFullPath(configPath);
+                        }
+                        catch (Exception ex) when (
+                            ex is ArgumentException or
+                            NotSupportedException or
+                            PathTooLongException or
+                            System.Security.SecurityException)
+                        {
+                            return Failure(
+                                2,
+                                $"[RamCleaner] [ERROR] --config に無効なパスが指定されています: {ex.Message}",
+                                configPath,
+                                []);
+                        }
                         break;
                     case "--dry-run":
                         break;

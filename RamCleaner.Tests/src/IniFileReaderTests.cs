@@ -232,6 +232,23 @@ public sealed class IniFileReaderTests
     }
 
     [TestMethod]
+    public void Reader_ExclusivelyLockedFileReportsReadError()
+    {
+        using var ini = new TemporaryIni(
+            "[Memory]\nWorkingSet=yes\n");
+        using var lockStream = new FileStream(
+            ini.Path,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.None);
+
+        var reader = new IniFileReader(ini.Path);
+
+        Assert.AreEqual(IniFileReader.LoadStatus.ReadError, reader.Status);
+        Assert.IsFalse(string.IsNullOrEmpty(reader.LoadErrorMessage));
+    }
+
+    [TestMethod]
     public void Reader_IgnoresCommentsAndWhitespace()
     {
         using var ini = new TemporaryIni(

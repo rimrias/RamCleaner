@@ -166,6 +166,26 @@ public sealed class NativeProviderTests
     }
 
     [TestMethod]
+    public void EmptyWorkingSetProviderExceptionIsReportedAndReturnsFalse()
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        var provider = new FakeMemoryProvider
+        {
+            ThrowOnEmptyWorkingSet = true
+        };
+        using var error = new StringWriter();
+
+        bool succeeded = ProcessWorkingSetCleaner.TryClearProcess(
+            process,
+            "testhost",
+            provider,
+            error);
+
+        Assert.IsFalse(succeeded);
+        StringAssert.Contains(error.ToString(), "InvalidOperationException");
+    }
+
+    [TestMethod]
     public void FlushProviderFailureThrowsNativeError()
     {
         var provider = new FakeFileBufferProvider

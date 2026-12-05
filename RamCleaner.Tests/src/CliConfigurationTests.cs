@@ -23,6 +23,17 @@ public sealed class CliConfigurationTests
     }
 
     [TestMethod]
+    public void LoadConfiguration_InvalidConfigPathReturnsArgumentError()
+    {
+        var configuration = Program.LoadConfiguration(
+            new[] { "--config", "invalid\0path" });
+
+        Assert.IsFalse(configuration.IsSuccess);
+        Assert.AreEqual(2, configuration.ExitCode);
+        StringAssert.Contains(configuration.ErrorMessage, "無効なパス");
+    }
+
+    [TestMethod]
     public void LoadConfiguration_ConfigLoadsRegionsAndThresholds()
     {
         using var ini = new TemporaryIni(
@@ -453,6 +464,44 @@ public sealed class CliConfigurationTests
         Assert.AreEqual(0, exitCode);
         StringAssert.Contains(output.ToString(), "[DRY-RUN]");
         Assert.AreEqual(string.Empty, error.ToString());
+    }
+
+    [TestMethod]
+    public void Run_CompatibleWarningIsWrittenToErrorDuringDryRun()
+    {
+        using var ini = new TemporaryIni(
+            "[General]\nVerbose=on\n" +
+            "[Memory]\nWorkingSet=yes\n");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int exitCode = Program.Run(
+            new[] { "--config", ini.Path, "--dry-run" },
+            output,
+            error);
+
+        Assert.AreEqual(0, exitCode);
+        StringAssert.Contains(output.ToString(), "[DRY-RUN]");
+        StringAssert.Contains(error.ToString(), "無効なINI値");
+    }
+
+    [TestMethod]
+    public void LoadConfiguration_ExclusivelyLockedFileReturnsReadError()
+    {
+        using var ini = new TemporaryIni(
+            "[Memory]\nWorkingSet=yes\n");
+        using var lockStream = new FileStream(
+            ini.Path,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.None);
+
+        var result = Program.LoadConfiguration(
+            new[] { "--config", ini.Path });
+
+        Assert.IsFalse(result.IsSuccess);
+        Assert.AreEqual(1, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, "読み込めませんでした");
     }
 
     [TestMethod]

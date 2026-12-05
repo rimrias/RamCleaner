@@ -223,6 +223,51 @@ public sealed class CleaningContinuityTests
     }
 
     [TestMethod]
+    [DataRow(true, "[OK] ProcessWorkingSet")]
+    [DataRow(false, "[ERROR] ProcessWorkingSet")]
+    public void ClearAllProcesses_VerboseReportsAggregateResult(
+        bool succeeds,
+        string expectedOutput)
+    {
+        var operations = new FakeProcessOperations
+        {
+            Result = succeeds
+                ? ProcessWorkingSetCleaner.ProcessClearResult.Succeeded
+                : ProcessWorkingSetCleaner.ProcessClearResult.Failed
+        };
+        using var output = new StringWriter();
+
+        bool result = ProcessWorkingSetCleaner.ClearAllProcesses(
+            true,
+            operations,
+            output);
+
+        Assert.AreEqual(succeeds, result);
+        StringAssert.Contains(output.ToString(), expectedOutput);
+    }
+
+    [TestMethod]
+    [DataRow(true, 1, 0)]
+    [DataRow(false, 0, 1)]
+    public void ProcessBatch_BooleanAdapterAggregatesResult(
+        bool succeeds,
+        int expectedSucceeded,
+        int expectedFailed)
+    {
+        var result = ProcessWorkingSetCleaner.RunProcessBatch(
+            new[]
+            {
+                new ProcessWorkingSetCleaner.ProcessCandidate(1234, "normal-a")
+            },
+            999,
+            _ => succeeds);
+
+        Assert.AreEqual(expectedSucceeded, result.Succeeded);
+        Assert.AreEqual(expectedFailed, result.Failed);
+        Assert.AreEqual(succeeds, result.IsSuccess);
+    }
+
+    [TestMethod]
     public void ProcessBatch_IdentityReplacementIsSkippedRatherThanSucceeded()
     {
         var result = ProcessWorkingSetCleaner.RunProcessBatch(
@@ -297,6 +342,27 @@ public sealed class CleaningContinuityTests
         Assert.AreEqual(
             Environment.Is64BitProcess,
             operations.Is64BitProcess);
+    }
+
+    [TestMethod]
+    public void WindowsCacheOperations_DelegatesAllOperationsToProviders()
+    {
+        var fileProvider = new FakeFileBufferProvider();
+        var memoryProvider = new FakeNativeMemoryProvider();
+        var operations = new FileSystemCacheCleaner.WindowsCacheOperations(
+            fileProvider,
+            memoryProvider);
+        var drive = new FileSystemCacheCleaner.FixedDrive(@"\\.\\C:");
+
+        Assert.IsTrue(operations.FlushFixedDrive(drive));
+        operations.SetSystemMemoryList(MemoryClearType.MemoryEmptyWorkingSets);
+        operations.SetFileSystemCache();
+        operations.ReconcileRegistryCache();
+        operations.CombinePhysicalMemory();
+
+        Assert.IsTrue(fileProvider.FlushWasCalled);
+        Assert.AreEqual(4, memoryProvider.NtSetSystemInformationCalls);
+        Assert.AreEqual(operations.Is64BitProcess, Environment.Is64BitProcess);
     }
 
     [TestMethod]
@@ -445,6 +511,38 @@ public sealed class CleaningContinuityTests
     }
 
     [TestMethod]
+    public void Clear_VerboseSuccessWritesOperationResult()
+    {
+        var operations = new RecordingCacheOperations();
+        using var output = new StringWriter();
+
+        bool succeeded = FileSystemCacheCleaner.Clear(
+            MemoryRegions.WorkingSet,
+            true,
+            operations,
+            output);
+
+        Assert.IsTrue(succeeded);
+        StringAssert.Contains(output.ToString(), "[OK] WorkingSet");
+    }
+
+    [TestMethod]
+    public void FixedDriveBatch_ExceptionWritesVolumeDiagnostic()
+    {
+        var drive = new FileSystemCacheCleaner.FixedDrive(@"\\.\\D:");
+        using var error = new StringWriter();
+
+        var result = FileSystemCacheCleaner.RunFixedDriveBatch(
+            new[] { drive },
+            _ => throw new InvalidOperationException("flush failed"),
+            error);
+
+        Assert.AreEqual(1, result.Failed);
+        StringAssert.Contains(error.ToString(), @"volume=\\.\\D:");
+        StringAssert.Contains(error.ToString(), "InvalidOperationException");
+    }
+
+    [TestMethod]
     public void ClearOptionalRegion_UnsupportedAndSupportedPaths(
         )
     {
@@ -533,6 +631,8 @@ public sealed class CleaningContinuityTests
     private sealed class FakeProcessOperations :
         ProcessWorkingSetCleaner.IProcessOperations
     {
+        internal ProcessWorkingSetCleaner.ProcessClearResult Result { get; set; } =
+            ProcessWorkingSetCleaner.ProcessClearResult.Succeeded;
         internal int CandidatesRead { get; private set; }
         internal int ClearCalls { get; private set; }
 
@@ -549,7 +649,7 @@ public sealed class CleaningContinuityTests
             ProcessWorkingSetCleaner.ProcessCandidate candidate)
         {
             ClearCalls++;
-            return ProcessWorkingSetCleaner.ProcessClearResult.Succeeded;
+            return Result;
         }
     }
 
@@ -604,18 +704,26 @@ public sealed class CleaningContinuityTests
 
     private sealed class FakeNativeMemoryProvider : INativeMemoryProvider
     {
+        internal int NtSetSystemInformationCalls { get; private set; }
+
         public bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status) => true;
 
         public uint NtSetSystemInformation(
             int informationClass,
             IntPtr information,
-            int length) => 0;
+            int length)
+        {
+            NtSetSystemInformationCalls++;
+            return 0;
+        }
 
         public bool EmptyWorkingSet(IntPtr processHandle) => true;
     }
 
     private sealed class FakeFileBufferNativeProvider : IFileBufferNativeProvider
     {
+        internal bool FlushWasCalled { get; private set; }
+
         public SafeFileHandle CreateFile(
             string fileName,
             uint desiredAccess,
@@ -626,6 +734,10 @@ public sealed class CleaningContinuityTests
             IntPtr templateFile) =>
             new(new IntPtr(1), false);
 
-        public bool FlushFileBuffers(SafeHandle fileHandle) => true;
+        public bool FlushFileBuffers(SafeHandle fileHandle)
+        {
+            FlushWasCalled = true;
+            return true;
+        }
     }
 }

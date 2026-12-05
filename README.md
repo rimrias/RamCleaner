@@ -20,6 +20,19 @@ RamCleaner.exe --config C:\Tools\RamCleaner.ini --dry-run
 dotnet build
 ```
 
+## Publish ビルド
+
+```powershell
+.\publish.bat
+```
+
+既定では `Release` 構成、`win-x64`、フレームワーク依存の成果物を
+`publish\RamCleaner` に出力します。引数で構成とランタイムを変更できます。
+
+```powershell
+.\publish.bat Release win-arm64
+```
+
 ## 実行方法
 
 ```text
