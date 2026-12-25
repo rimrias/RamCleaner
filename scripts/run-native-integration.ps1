@@ -169,13 +169,37 @@ Strict=true
 try {
     if ($RunCleaning) {
         Write-Warning "Running opt-in native WorkingSet cleaning. Both thresholds are disabled for this check."
-        & $exe "--config" $ini
     } else {
         Write-Host "Running opt-in native dry-run; no privilege changes or cleaning will be performed."
-        & $exe "--config" $ini "--dry-run"
     }
-    if ($LASTEXITCODE -ne 0) {
-        throw "Native integration check failed with exit code $LASTEXITCODE."
+
+    $arguments = @("--config", $ini)
+    if (-not $RunCleaning) {
+        $arguments += "--dry-run"
+    }
+
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $exe
+    $startInfo.UseShellExecute = $false
+    foreach ($argument in $arguments) {
+        $startInfo.ArgumentList.Add($argument)
+    }
+
+    $process = [System.Diagnostics.Process]::Start($startInfo)
+    if ($null -eq $process) {
+        throw "Native integration process could not be started."
+    }
+
+    try {
+        $process.WaitForExit()
+        $exitCode = $process.ExitCode
+    }
+    finally {
+        $process.Dispose()
+    }
+
+    if ($exitCode -ne 0) {
+        throw "Native integration check failed with exit code $exitCode."
     }
     Write-Host "Native integration check passed."
 }
