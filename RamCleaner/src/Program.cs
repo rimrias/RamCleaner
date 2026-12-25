@@ -134,7 +134,9 @@ namespace RamCleaner
                 }
                 catch (Exception ex)
                 {
-                    error.WriteLine($"[RamCleaner] [ERROR] operation=Privileges exception={ex.GetType().Name} message={ex.Message}");
+                    WriteLineSafely(
+                        error,
+                        $"[RamCleaner] [ERROR] operation=Privileges exception={ex.GetType().Name} message={ex.Message}");
                     return 1;
                 }
 
@@ -152,8 +154,24 @@ namespace RamCleaner
             }
             catch (Exception ex)
             {
-                error.WriteLine($"[RamCleaner] [ERROR] operation=ClearCache exception={ex.GetType().Name} message={ex.Message}");
+                WriteLineSafely(
+                    error,
+                    $"[RamCleaner] [ERROR] operation=ClearCache exception={ex.GetType().Name} message={ex.Message}");
                 return 1;
+            }
+        }
+
+        private static void WriteLineSafely(TextWriter writer, string line)
+        {
+            try
+            {
+                writer.WriteLine(line);
+            }
+            catch (IOException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
             }
         }
 

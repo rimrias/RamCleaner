@@ -13,6 +13,18 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
+    throw "Native integration checks require Windows."
+}
+
+$principal = New-Object Security.Principal.WindowsPrincipal(
+    [Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw "Native integration checks require an elevated administrator PowerShell."
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repoRoot "RamCleaner\bin\Release\net10.0\RamCleaner.exe"
 $ini = Join-Path $env:TEMP ("RamCleaner-native-" + [guid]::NewGuid() + ".ini")
@@ -24,6 +36,9 @@ if (-not (Test-Path $exe)) {
 if ($RunCleaning -and $CleaningConfirmation -ne "I understand this will run native WorkingSet cleaning") {
     throw "RunCleaning requires CleaningConfirmation."
 }
+
+$integrationMode = if ($RunCleaning) { "OptInCleaning" } else { "SafeDryRun" }
+Write-Host "Native integration mode: $integrationMode"
 
 if ($VerifyNativePrivileges) {
     Add-Type -TypeDefinition @'

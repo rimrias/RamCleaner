@@ -51,6 +51,7 @@ internal sealed class FakeMemoryProvider : INativeMemoryProvider
     public uint NtStatus { get; set; }
     public bool EmptyWorkingSetSucceeds { get; set; } = true;
     public bool ThrowOnEmptyWorkingSet { get; set; }
+    public int EmptyWorkingSetCalls { get; private set; }
     public int NtSetSystemInformationCalls { get; private set; }
     public int LastInformationClass { get; private set; }
     public int LastInformationLength { get; private set; }
@@ -81,6 +82,7 @@ internal sealed class FakeMemoryProvider : INativeMemoryProvider
 
     public bool EmptyWorkingSet(IntPtr processHandle)
     {
+        EmptyWorkingSetCalls++;
         if (ThrowOnEmptyWorkingSet)
             throw new InvalidOperationException("empty working set failed");
 

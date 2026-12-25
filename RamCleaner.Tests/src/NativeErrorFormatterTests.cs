@@ -6,23 +6,20 @@ namespace RamCleaner.Tests;
 public sealed class NativeErrorFormatterTests
 {
     [TestMethod]
-    public void Format_IncludesApiNameAndHexCode()
+    [DataRow("CreateFile", 0)]
+    [DataRow("FlushFileBuffers", 5)]
+    [DataRow("LookupPrivilegeValue", -1)]
+    [DataRow("NativeCall", int.MaxValue)]
+    [DataRow("NativeCall", int.MinValue)]
+    public void Format_IncludesApiNameAndUnsignedEightDigitError(
+        string apiName,
+        int error)
     {
-        string message = NativeErrorFormatter.Format("TestApi", 5);
+        string message = NativeErrorFormatter.Format(apiName, error);
 
-        StringAssert.Contains(message, "TestApi");
-        StringAssert.Contains(message, "0x00000005");
-    }
-
-    [TestMethod]
-    [DataRow(0)]
-    [DataRow(-1)]
-    [DataRow(1234)]
-    public void Format_AlwaysIncludesApiAndEightDigitHex(int error)
-    {
-        string message = NativeErrorFormatter.Format("NativeCall", error);
-
-        StringAssert.Contains(message, "NativeCall");
-        StringAssert.Contains(message, $"0x{error & 0xFFFFFFFF:X8}");
+        StringAssert.Contains(message, apiName);
+        StringAssert.Contains(
+            message,
+            $"0x{error & 0xFFFFFFFF:X8}");
     }
 }

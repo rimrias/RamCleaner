@@ -1,7 +1,33 @@
+# Visual Studio and IDE state
 .vs/
+*.suo
+*.user
+*.userprefs
+*.sln.docstates
+.idea/
+
+# Build, publish, and coverage output
 bin/
 obj/
-*.user
-*.suo
 TestResults/
 publish/
+artifacts/
+coverage/
+*.binlog
+*.trx
+*.coverage
+*.coveragexml
+coverage*.xml
+
+# Machine-local publish helpers
+/Publish-SpeedRelease.bat
+/Publish-SpeedRelease.ps1
+
+# Temporary files
+*.bak
+*.log
+*.tmp
+*.orig
+*~
+.DS_Store
+Thumbs.db

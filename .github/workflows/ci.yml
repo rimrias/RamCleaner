@@ -33,6 +33,12 @@ jobs:
       - name: Verify formatting
         run: dotnet format RamCleaner.slnx --verify-no-changes --no-restore
 
+      - name: Test unit selection
+        run: dotnet test RamCleaner.slnx --configuration Release --no-build --filter "TestCategory!=NativeIntegration"
+
+      - name: Test native integration selection
+        run: dotnet test RamCleaner.slnx --configuration Release --no-build --filter "TestCategory=NativeIntegration"
+
       - name: Test with coverage
         run: dotnet test RamCleaner.slnx --configuration Release --no-build --settings RamCleaner.Tests/coverage.runsettings --collect:"XPlat Code Coverage" --results-directory TestResults
 

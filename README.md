@@ -122,7 +122,14 @@ RamCleaner.exe --config C:\Tools\RamCleaner.ini
 
 ## ネイティブ統合検証
 
-通常のCIではネイティブクリーニングを実行しません。実Windows環境で確認する場合は、管理者権限のPowerShellで次を実行します。
+MSTest は実 Windows APIへ依存しない単体テストと、`NativeIntegration` カテゴリを選択実行できます。CI は両カテゴリを個別に実行した後、全件カバレッジを検証します。
+
+```powershell
+dotnet test .\RamCleaner.Tests\RamCleaner.Tests.csproj --filter "TestCategory!=NativeIntegration"
+dotnet test .\RamCleaner.Tests\RamCleaner.Tests.csproj --filter "TestCategory=NativeIntegration"
+```
+
+通常のCIでは破壊的なネイティブクリーニングを実行しません。安全な実Windows統合テストは `NativeIntegration` カテゴリ、特権の検証は明示確認付きスクリプトで行います。実Windows環境で確認する場合は、管理者権限のPowerShellで次を実行します。
 
 ```powershell
 dotnet build .\RamCleaner.slnx --configuration Release
@@ -141,7 +148,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-native-integration.ps1 `
   -CleaningConfirmation "I understand this will run native WorkingSet cleaning"
 ```
 
-`-RunCleaning` を指定した場合、スクリプトは閾値を無効化し、実際にネイティブ `WorkingSet` 操作を実行します。影響を理解した管理者端末でのみ使用してください。
+`-RunCleaning` を指定した場合、スクリプトは閾値を無効化し、実際にネイティブ `WorkingSet` 操作を実行します。影響を理解した管理者端末でのみ使用してください。スクリプトはWindows以外では開始時に停止し、破壊的モードには2つの確認文字列が必要です。
 
 ## ライセンス
 

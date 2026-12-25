@@ -16,23 +16,6 @@ public sealed class MemoryRegionsTests
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    [DataRow(4)]
-    [DataRow(8)]
-    [DataRow(16)]
-    [DataRow(32)]
-    [DataRow(64)]
-    [DataRow(128)]
-    [DataRow(256)]
-    public void EachCleaningRegionIsAUniqueFlag(int regionValue)
-    {
-        var region = (MemoryRegions)regionValue;
-        Assert.AreNotEqual(MemoryRegions.None, region);
-        Assert.AreEqual(0, regionValue & (regionValue - 1));
-    }
-
-    [TestMethod]
     public void AllRegionMaskContainsEverySupportedRegion()
     {
         MemoryRegions[] regions =
@@ -69,4 +52,45 @@ public sealed class MemoryRegionsTests
 
         Assert.AreEqual(MemoryRegions.None, unknown & MemoryRegions.All);
     }
+
+    [TestMethod]
+    public void RegionConfigurationContainsOneEntryPerSupportedRegion()
+    {
+        var entries = MemoryRegionConfiguration.Entries;
+
+        Assert.HasCount(9, entries);
+        Assert.HasCount(entries.Count,
+            entries.Select(entry => entry.Key).Distinct(
+                StringComparer.OrdinalIgnoreCase));
+        Assert.HasCount(entries.Count,
+            entries.Select(entry => entry.Region).Distinct());
+    }
+
+    [TestMethod]
+    public void RegionConfigurationMapsExpectedNamesToFlags()
+    {
+        (string Key, MemoryRegions Region)[] expected =
+        [
+            ("WorkingSet", MemoryRegions.WorkingSet),
+            ("SystemFileCache", MemoryRegions.SystemFileCache),
+            ("StandbyPriority0List", MemoryRegions.StandbyPriority0List),
+            ("StandbyList", MemoryRegions.StandbyList),
+            ("ModifiedPageList", MemoryRegions.ModifiedPageList),
+            ("CombineMemoryLists", MemoryRegions.CombineMemoryLists),
+            ("RegistryCache", MemoryRegions.RegistryCache),
+            ("ModifiedFileCache", MemoryRegions.ModifiedFileCache),
+            ("ProcessWorkingSet", MemoryRegions.ProcessWorkingSet)
+        ];
+
+        foreach (var pair in expected)
+        {
+            var entry = MemoryRegionConfiguration.Entries.Single(
+                item => item.Key.Equals(
+                    pair.Key,
+                    StringComparison.OrdinalIgnoreCase));
+
+            Assert.AreEqual(pair.Region, entry.Region);
+        }
+    }
+
 }
