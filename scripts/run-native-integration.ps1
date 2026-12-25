@@ -174,8 +174,12 @@ try {
         Write-Host "Running opt-in native dry-run; no privilege changes or cleaning will be performed."
         & $exe "--config" $ini "--dry-run"
     }
-    if ($LASTEXITCODE -ne 0) {
-        throw "Native integration check failed with exit code $LASTEXITCODE."
+    $nativeExitCode = $LASTEXITCODE
+    if ($null -eq $nativeExitCode) {
+        throw "Native integration check failed because no native exit code was available."
+    }
+    if ($nativeExitCode -ne 0) {
+        throw "Native integration check failed with exit code $nativeExitCode."
     }
     Write-Host "Native integration check passed."
 }
