@@ -49,50 +49,89 @@ RamCleaner.exe [オプション]
 
 ```ini
 [Memory]
-; yesまたはtrueにした項目だけが実行対象です。
-WorkingSet=true
-SystemFileCache=true
-StandbyPriority0List=true
-StandbyList=false
-ModifiedPageList=false
-CombineMemoryLists=true
-RegistryCache=true
-ModifiedFileCache=false
-ProcessWorkingSet=false
+; 真偽値は true/false、yes/no、1/0 のいずれを使用できます。
+; WorkingSet: システム全体のカーネル/メモリ管理Working setを空にします。
+; クリーン効果は中〜強。ストレージ負荷は低〜中で、後続処理により再読み込みI/Oが発生する場合があります。
+WorkingSet=no
+
+; SystemFileCache: システムファイルキャッシュのMinimum/Maximum Working setを最大値に設定します。
+; クリーン効果は中。ストレージ負荷は低〜中です。
+SystemFileCache=no
+
+; StandbyPriority0List: 優先度0のStandbyリストだけを削除します。
+; クリーン効果は中〜強。ストレージ負荷は中〜高で、再利用時にディスク読み込みが増える可能性があります。
+StandbyPriority0List=no
+
+; StandbyList: 優先度を問わずStandbyリスト全体を削除します。
+; クリーン効果は強く、短時間でシステム応答低下やフリーズが起きることがあります。
+; ストレージ負荷は高いため、通常運用では無効推奨です。
+StandbyList=no
+
+; ModifiedPageList: Modified pageリストをディスクへフラッシュします。
+; クリーン効果は強く、データ書き込みとディスクI/Oが大きく発生します。
+; SSD/HDDを問わずストレージ負荷が高く、業務中や重要データ処理中は有効にしないでください。
+ModifiedPageList=no
+
+; CombineMemoryLists: Windows 10以降で物理メモリの重複ページを結合します。
+; クリーン効果は低〜中。ストレージ負荷はほぼありませんが、CPU負荷と一時的な応答低下が発生する場合があります。
+CombineMemoryLists=no
+
+; RegistryCache: Windows 8.1以降でレジストリキャッシュを調整します。
+; クリーン効果は低〜中。ストレージ負荷は低く、レジストリ再読み込み時に若干のI/Oが発生する可能性があります。
+RegistryCache=no
+
+; ModifiedFileCache: 固定ドライブのファイルバッファをフラッシュします。
+; クリーン効果は低〜中。ストレージ負荷は中〜高で、書き込み待ちやディスクI/Oの増加が起きる可能性があります。
+ModifiedFileCache=no
+
+; ProcessWorkingSet: 実行中の各プロセスにEmptyWorkingSetを適用します。
+; クリーン効果は中。ストレージ負荷は低〜中で、対象アプリの再読み込みによりページI/Oが増える場合があります。
+; 重要なシステムプロセスや自プロセスは自動的に除外されますが、対象の選定には十分に注意してください。
+ProcessWorkingSet=no
 
 ; UsagePercentThreshold: システムのメモリ使用率がこの値%以上のときだけ実行します。
 ; 0 を指定するとこの条件は無効です。
-UsagePercentThreshold=80
+UsagePercentThreshold=0
 
 ; UsedMemoryThreshold: 現在使用中の物理メモリ量がこの値以上のときだけ実行します。
 ; 例: 4GB, 4096MB, 4294967296, 1073741824
 ; 0 を指定するとこの条件は無効です。
-UsedMemoryThreshold=4GB
+UsedMemoryThreshold=0
 
-; ThresholdMode: 閾値条件の結合方法。
+; ThresholdMode: Threshold条件の結合方法。
 ; AND = 2つの条件をともに満たすときのみ実行。
 ; OR  = どちらか一方でも満たせば実行。
 ThresholdMode=AND
 
 [General]
-Verbose=true
+; Verbose=trueで、成功と閾値未達スキップを標準出力へ詳細表示します。
+; サポート外スキップ、警告、エラーはVerboseに関係なく標準エラーへ表示します。
+; 詳細表示はストレージへ影響しません。
+Verbose=false
+
+; Strict=trueで、不正なINIキー・値・重複セクションを設定エラーとして終了コード1にします。
 Strict=false
 ```
 
 - `true/false`、`yes/no`、`1/0` のいずれも使用できます。
+- `[Memory]` で `true`、`yes`、`1` の項目だけが実行対象です。`false`、`no`、`0` は無効です。
 - `UsagePercentThreshold` はメモリ使用率がこの値以上のときだけ実行します。
 - `UsedMemoryThreshold` は現在使用中の物理メモリ量がこの値以上のときだけ実行します。
+- `UsedMemoryThreshold` は直接byte値、`B`、`K`/`KB`、`M`/`MB`、`G`/`GB`、`T`/`TB` を指定できます。
 - `ThresholdMode` は `AND` / `OR` を指定できます。
 - どちらも `0` の場合は閾値制限なしで実行します。
 - 両方を指定した場合は、`AND` なら両方を満たし、`OR` ならどちらか一方でも満たせば実行します。
 - 未指定または設定ファイルがない場合は、対応する種別を実行しません。
+- `RegistryCache` は Windows 8.1以降、`CombineMemoryLists` は Windows 10以降で実行されます。
+- `ModifiedFileCache` は準備済みの固定ドライブのみを対象とします。
+- `ProcessWorkingSet` は自プロセスと既定の保護プロセスを対象外にし、列挙後にプロセスIDや開始時刻が変わった場合は安全側でスキップします。
 - 未知キー、重複セクション、セクション外の値、形式不正な行、不正な設定値は標準エラーへ警告を表示します。不正な設定値は対応する既定値へフォールバックします。
 - `[General] Strict=true` を指定すると、未知キー、重複キー、重複セクション、形式不正な行、不正な設定値を設定エラーとして扱い、終了コード `1` を返します。
 - `Verbose=true` の通常メッセージは標準出力へ表示します。警告、サポート外判定、設定エラー、処理エラーは標準エラーへ表示します。
 
 ### 既定の設定
 
-既定の `RamCleaner.ini` では、すべての種別が `false` です。実行対象は、`true` または `yes` にした項目だけです。
+既定の `RamCleaner.ini` では、すべての種別と `Strict` が `false`、各メモリ閾値が `0`、`Verbose` が `false` です。実行対象は、`true`、`yes`、または `1` にした種別だけです。
 
 ## コマンドラインオプション
 
